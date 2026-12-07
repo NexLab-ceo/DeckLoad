@@ -94,6 +94,14 @@ function Content() {
     setSelected(null);
     setStatus("Searching Steam and DeckLoad catalogue…");
     try {
+      if (/^\\d+$/.test(query.trim())) {
+        const details = await getGameDetails(Number(query.trim()));
+        setSelected(details.exists ? details : null);
+        setResults([]);
+        setRegistryGames([]);
+        setStatus(details.exists ? "App ID found in the Steam catalog." : "This App ID was not found in Steam.");
+        return;
+      }
       const [steamResponse, registryResponse] = await Promise.all([
         searchSteam(query),
         searchRegistryGames(query),
