@@ -151,11 +151,22 @@ function Content() {
     }
   };
 
+  const openSteamStore = () => {
+    if (!selected?.app_id) return;
+    setStatus("Opening this game's Steam store page…");
+    window.location.href = `steam://store/${selected.app_id}`;
+  };
+
   const installThroughSteam = () => {
     if (!selected?.app_id || selected.installed) return;
-    const installUri = `steam://install/${selected.app_id}`;
-    setStatus("Opening Steam's installation prompt…");
-    window.location.href = installUri;
+    setStatus("Asking Steam to install this game. Steam will check ownership…");
+    window.location.href = `steam://install/${selected.app_id}`;
+  };
+
+  const launchThroughSteam = () => {
+    if (!selected?.app_id || !selected.installed) return;
+    setStatus("Launching game through Steam…");
+    window.location.href = `steam://run/${selected.app_id}`;
   };
 
   const downloadThroughTorrent = () => {
@@ -278,6 +289,16 @@ function Content() {
                 Setup file: {selected.setup?.status === "unknown" ? "Not exposed by Steam" : "Unknown"}
               </span>
               <span style={{ fontSize: "11px", color: "var(--decky-text-secondary)" }}>{selected.setup?.note}</span>
+              {selected.app_id && (
+                <ButtonItem layout="below" disabled={busy} onClick={openSteamStore}>
+                  {selected.is_free ? "Get on Steam" : "Buy / View on Steam"}
+                </ButtonItem>
+              )}
+              {selected.installed && selected.app_id && (
+                <ButtonItem layout="below" disabled={busy} onClick={launchThroughSteam}>
+                  Launch through Steam
+                </ButtonItem>
+              )}
               {!selected.installed && selected.app_id && (
                 <ButtonItem layout="below" disabled={busy} onClick={installThroughSteam}>
                   Install through Steam
