@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "sources": [
+    {
+      "id": "steam",
+      "name": "Steam Store",
+      "base_url": "https://store.steampowered.com",
+      "kind": "official",
+      "enabled": true,
+      "search": {
+        "type": "steam_store_api",
+        "url": "https://store.steampowered.com/api/storesearch/"
+      },
+      "downloader": {
+        "enabled": true,
+        "type": "steam",
+        "requires_ownership": true
+      },
+      "setup_detection": {
+        "enabled": false,
+        "reason": "Steam handles installation and does not expose a standalone setup executable."
+      }
+    },
+    {
+      "id": "itch",
+      "name": "itch.io",
+      "base_url": "https://itch.io",
+      "kind": "official",
+      "enabled": true,
+      "search": {
+        "type": "manual_link",
+        "url": "https://itch.io/games"
+      },
+      "downloader": {
+        "enabled": false,
+        "type": null,
+        "requires_ownership": false
+      },
+      "setup_detection": {
+        "enabled": true,
+        "extensions": [".exe", ".msi", ".sh", ".AppImage", ".tar.gz"]
+      }
+    }
+  ],
+  "games": [],
+  "discovery": {
+    "check_exists": true,
+    "check_sources": true,
+    "match_app_id": true,
+    "match_name": true,
+    "verify_files": true
+  },
+  "setup_detection": {
+    "extensions": [".exe", ".msi", ".sh", ".AppImage", ".tar.gz"],
+    "unknown_when_uninspected": true,
+    "distinguish_installer_from_game_binary": true
+  }
+}
