@@ -1,0 +1,39 @@
+name: DeckLoad CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Install frontend dependencies
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Type-check frontend
+        run: pnpm run typecheck
+
+      - name: Build Decky frontend
+        run: pnpm run build
+
+      - name: Validate source registry JSON
+        run: python -m json.tool sources/sources.json > /dev/null
+
+      - name: Compile Python backend
+        run: python -m py_compile main.py
