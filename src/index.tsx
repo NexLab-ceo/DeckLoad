@@ -144,6 +144,13 @@ function Content() {
     }
   };
 
+  const installThroughSteam = () => {
+    if (!selected?.app_id || selected.installed) return;
+    const installUri = `steam://install/${selected.app_id}`;
+    setStatus("Opening Steam's installation prompt…");
+    window.location.href = installUri;
+  };
+
   return (
     <>
       <PanelSection title="DeckLoad">
@@ -227,6 +234,11 @@ function Content() {
                 Setup file: {selected.setup?.status === "unknown" ? "Not exposed by Steam" : "Unknown"}
               </span>
               <span style={{ fontSize: "11px", color: "var(--decky-text-secondary)" }}>{selected.setup?.note}</span>
+              {!selected.installed && selected.app_id && (
+                <ButtonItem layout="below" disabled={busy} onClick={installThroughSteam}>
+                  Install through Steam
+                </ButtonItem>
+              )}
             </div>
           </PanelSectionRow>
         </PanelSection>
