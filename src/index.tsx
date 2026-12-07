@@ -15,6 +15,19 @@ type GameSearchResult = {
   source: string;
 };
 
+type RegistryGame = {
+  id?: string;
+  name: string;
+  app_id?: number;
+  aliases?: string[];
+  source?: string;
+  setup?: {
+    exists?: boolean | null;
+    filename?: string | null;
+    type?: string | null;
+  };
+};
+
 type GameDetails = {
   ok: boolean;
   exists?: boolean;
@@ -28,30 +41,69 @@ type GameDetails = {
   error?: string;
 };
 
+type Source = {
+  id: string;
+  name: string;
+  enabled: boolean;
+  downloader?: { enabled: boolean; type: string | null };
+};
+
+type RegistryResponse = {
+  ok: boolean;
+  sources: Source[];
+  games: RegistryGame[];
+  registry?: {
+    status: "remote" | "local_fallback" | "unavailable";
+    url: string;
+    version?: number;
+    warning?: string | null;
+  };
+};
+
 const searchSteam = callable<[query: string], { ok: boolean; games: GameSearchResult[]; error?: string; message?: string }>("search_steam");
 const getGameDetails = callable<[appId: number], GameDetails>("get_game_details");
 const scanInstalledGames = callable<[], { ok: boolean; games: { app_id: number; name: string }[]; count: number; error?: string }>("scan_installed_games");
-const getSources = callable<[], { ok: boolean; sources: { id: string; name: string; enabled: boolean; downloader?: { enabled: boolean; type: string | null } }[] }>("get_sources");
+const getSources = callable<[], RegistryResponse>("get_sources");
+const searchRegistryGames = callable<[query: string], { ok: boolean; games: RegistryGame[]; warning?: string }>("search_registry_games");
 
 function Content() {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<GameSearchResult[]>([]);
+  const [registryGames, setRegistryGames] = useState<RegistryGame[]>([]);
   const [selected, setSelected] = useState<GameDetails | null>(null);
   const [installedCount, setInstalledCount] = useState<number | null>(null);
-  const [sourceCount, setSourceCount] = useState<number | null>(null);
+  const [registry, setRegistry] = useState<RegistryResponse | null>(null);
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState("Search the Steam catalog by game name.");
+  const [status, setStatus] = useState("Search Steam or the DeckLoad catalogue.");
+
+  const refreshRegistry = async () => {
+    try {
+      const response = await getSources();
+      setRegistry(response);
+      if (!response.ok) setStatus("The DeckLoad source catalogue is unavailable.");
+      else if (response.registry?.status === "local_fallback") setStatus("Website catalogue is offline; using the bundled fallback.");
+      else setStatus("DeckLoad catalogue updated.");
+    } catch {
+      setStatus("Could not load the DeckLoad catalogue.");
+    }
+  };
 
   const runSearch = async () => {
+    if (query.trim().length < 2) return;
     setBusy(true);
     setSelected(null);
-    setStatus("Searching Steam…");
+    setStatus("Searching Steam and DeckLoad catalogue…");
     try {
-      const response = await searchSteam(query);
-      setResults(response.games ?? []);
-      setStatus(response.error ?? response.message ?? (response.games.length ? "Select a game to inspect it." : "No matching games found."));
+      const [steamResponse, registryResponse] = await Promise.all([
+        searchSteam(query),
+        searchRegistryGames(query),
+      ]);
+      setResults(steamResponse.games ?? []);
+      setRegistryGames(registryResponse.games ?? []);
+      const total = (steamResponse.games?.length ?? 0) + (registryResponse.games?.length ?? 0);
+      setStatus(total ? "Select a result to inspect it." : "No matching games found in the checked catalogues.");
     } catch {
-      setStatus("Steam search failed. Check your connection and try again.");
+      setStatus("Search failed. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
@@ -84,18 +136,6 @@ function Content() {
     }
   };
 
-  const loadSources = async () => {
-    try {
-      const response = await getSources();
-      setSourceCount(response.sources.filter((source) => source.enabled).length);
-    } catch {
-      setSourceCount(0);
-    }
-  };
-
-  // Load the source count on demand; the plugin remains usable if the registry is unavailable.
-  const initialize = () => { void loadSources(); };
-
   return (
     <>
       <PanelSection title="DeckLoad">
@@ -106,7 +146,7 @@ function Content() {
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={(event) => { if (event.key === "Enter") void runSearch(); }}
-              placeholder="Search a game or enter a name"
+              placeholder="Search a game by name or App ID"
               style={{
                 width: "100%",
                 boxSizing: "border-box",
@@ -122,23 +162,21 @@ function Content() {
         </PanelSectionRow>
         <PanelSectionRow>
           <ButtonItem layout="below" disabled={busy || query.trim().length < 2} onClick={() => void runSearch()}>
-            {busy ? "Working…" : "Search Steam"}
+            {busy ? "Searching…" : "Search games"}
           </ButtonItem>
         </PanelSectionRow>
         <PanelSectionRow>
-          <ButtonItem layout="below" onClick={() => void scanLibrary()}>
+          <ButtonItem layout="below" disabled={busy} onClick={() => void scanLibrary()}>
             {installedCount === null ? "Scan installed games" : `Rescan installed games (${installedCount})`}
           </ButtonItem>
         </PanelSectionRow>
         <PanelSectionRow>
-          <div style={{ color: "var(--decky-text-secondary)", fontSize: "12px" }}>
-            {status}
-          </div>
+          <div style={{ color: "var(--decky-text-secondary)", fontSize: "12px" }}>{status}</div>
         </PanelSectionRow>
       </PanelSection>
 
       {results.length > 0 && (
-        <PanelSection title={`Search results (${results.length})`}>
+        <PanelSection title={`Steam results (${results.length})`}>
           {results.map((game) => (
             <PanelSectionRow key={game.app_id}>
               <ButtonItem layout="below" onClick={() => void inspectGame(game)}>
@@ -149,34 +187,63 @@ function Content() {
         </PanelSection>
       )}
 
+      {registryGames.length > 0 && (
+        <PanelSection title={`DeckLoad catalogue (${registryGames.length})`}>
+          {registryGames.map((game, index) => (
+            <PanelSectionRow key={game.id ?? game.app_id ?? `${game.name}-${index}`}>
+              <div style={{ display: "flex", flexDirection: "column", gap: "3px" }}>
+                <strong>{game.name}</strong>
+                <span style={{ fontSize: "11px", color: "var(--decky-text-secondary)" }}>
+                  {game.app_id ? `Steam App ${game.app_id}` : "External catalogue entry"}
+                  {game.source ? ` · ${game.source}` : ""}
+                </span>
+                <span style={{ fontSize: "11px", color: "var(--decky-text-secondary)" }}>
+                  Setup: {game.setup?.exists === true ? game.setup.filename ?? "Available" : game.setup?.exists === false ? "Not listed" : "Unknown"}
+                </span>
+              </div>
+            </PanelSectionRow>
+          ))}
+        </PanelSection>
+      )}
+
       {selected?.exists && (
         <PanelSection title="Game details">
           <PanelSectionRow>
             <div style={{ display: "flex", flexDirection: "column", gap: "5px" }}>
               <strong>{selected.name}</strong>
-              <span style={{ fontSize: "12px", color: "var(--decky-text-secondary)" }}>
-                Steam App ID: {selected.app_id}
-              </span>
+              <span style={{ fontSize: "12px", color: "var(--decky-text-secondary)" }}>Steam App ID: {selected.app_id}</span>
               <span style={{ fontSize: "12px" }}>
                 {selected.installed ? "Already installed on this device" : "Not detected in local Steam libraries"}
               </span>
               <span style={{ fontSize: "12px", color: "var(--decky-text-secondary)" }}>
-                Setup file: {selected.setup?.status === "unknown" ? "Not inspected" : "Unknown"}
+                Setup file: {selected.setup?.status === "unknown" ? "Not exposed by Steam" : "Unknown"}
               </span>
-              <span style={{ fontSize: "11px", color: "var(--decky-text-secondary)" }}>
-                {selected.setup?.note}
-              </span>
+              <span style={{ fontSize: "11px", color: "var(--decky-text-secondary)" }}>{selected.setup?.note}</span>
             </div>
           </PanelSectionRow>
         </PanelSection>
       )}
 
-      <PanelSection title="Sources">
+      <PanelSection title="Source catalogue">
         <PanelSectionRow>
-          <ButtonItem layout="below" onClick={initialize}>
-            {sourceCount === null ? "Check source registry" : `${sourceCount} enabled sources`}
+          <ButtonItem layout="below" onClick={() => void refreshRegistry()}>
+            {registry ? "Refresh catalogue" : "Load catalogue"}
           </ButtonItem>
         </PanelSectionRow>
+        {registry?.registry && (
+          <>
+            <PanelSectionRow>
+              <div style={{ fontSize: "12px", color: "var(--decky-text-secondary)" }}>
+                Registry: {registry.registry.status === "remote" ? "Website" : registry.registry.status === "local_fallback" ? "Offline fallback" : "Unavailable"}
+              </div>
+            </PanelSectionRow>
+            <PanelSectionRow>
+              <div style={{ fontSize: "12px", color: "var(--decky-text-secondary)" }}>
+                {registry.sources.filter((source) => source.enabled).length} enabled sources · {registry.games.length} catalogue entries
+              </div>
+            </PanelSectionRow>
+          </>
+        )}
       </PanelSection>
     </>
   );
