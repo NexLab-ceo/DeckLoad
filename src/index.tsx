@@ -225,15 +225,17 @@ function Content() {
         <PanelSection title={`DeckLoad catalogue (${registryGames.length})`}>
           {registryGames.map((game, index) => (
             <PanelSectionRow key={game.id ?? game.app_id ?? `${game.name}-${index}`}>
-              <div style={{ display: "flex", flexDirection: "column", gap: "3px" }}>
-                <strong>{game.name}</strong>
-                <span style={{ fontSize: "11px", color: "var(--decky-text-secondary)" }}>
-                  {game.app_id ? `Steam App ${game.app_id}` : "External catalogue entry"}
-                  {game.source ? ` · ${game.source}` : ""}
-                </span>
-                <span style={{ fontSize: "11px", color: "var(--decky-text-secondary)" }}>
-                  Setup: {game.setup?.exists === true ? game.setup.filename ?? "Available" : game.setup?.exists === false ? "Not listed" : "Unknown"}
-                </span>
+              <ButtonItem layout="below" onClick={() => { setSelectedRegistryGame(game); setSelected(null); }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: "3px" }}>
+                  <strong>{game.name}</strong>
+                  <span style={{ fontSize: "11px", color: "var(--decky-text-secondary)" }}>
+                    {game.app_id ? `Steam App ${game.app_id}` : "External catalogue entry"}
+                    {game.source ? ` · ${game.source}` : ""}
+                  </span>
+                  <span style={{ fontSize: "11px", color: "var(--decky-text-secondary)" }}>
+                    Setup: {game.setup?.exists === true ? game.setup.filename ?? "Available" : game.setup?.exists === false ? "Not listed" : "Unknown"}
+                  </span>
+                </div>
               </ButtonItem>
             </PanelSectionRow>
           ))}
