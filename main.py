@@ -78,7 +78,7 @@ def _read_library_paths():
 
         try:
             content = vdf.read_text(encoding="utf-8", errors="ignore")
-            for raw_path in re.findall(r'"path"\\s+"([^"]+)"', content):
+            for raw_path in re.findall(r'"path"\s+"([^"]+)"', content):
                 expanded = Path(os.path.expanduser(raw_path)) / "steamapps"
                 if expanded.exists() and expanded not in libraries:
                     libraries.append(expanded)
@@ -94,8 +94,8 @@ def _installed_games():
         for manifest in steamapps.glob("appmanifest_*.acf"):
             try:
                 content = manifest.read_text(encoding="utf-8", errors="ignore")
-                app_id_match = re.search(r'"appid"\\s+"(\\d+)"', content)
-                name_match = re.search(r'"name"\\s+"([^"]+)"', content)
+                app_id_match = re.search(r'"appid"\s+"(\d+)"', content)
+                name_match = re.search(r'"name"\s+"([^"]+)"', content)
                 if not app_id_match or not name_match:
                     continue
                 app_id = int(app_id_match.group(1))
