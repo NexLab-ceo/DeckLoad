@@ -26,6 +26,11 @@ type RegistryGame = {
     filename?: string | null;
     type?: string | null;
   };
+  torrent?: {
+    legal?: boolean;
+    magnet_uri?: string;
+    title?: string;
+  };
 };
 
 type GameDetails = {
@@ -71,6 +76,7 @@ function Content() {
   const [results, setResults] = useState<GameSearchResult[]>([]);
   const [registryGames, setRegistryGames] = useState<RegistryGame[]>([]);
   const [selected, setSelected] = useState<GameDetails | null>(null);
+  const [selectedRegistryGame, setSelectedRegistryGame] = useState<RegistryGame | null>(null);
   const [installedCount, setInstalledCount] = useState<number | null>(null);
   const [registry, setRegistry] = useState<RegistryResponse | null>(null);
   const [busy, setBusy] = useState(false);
@@ -92,6 +98,7 @@ function Content() {
     if (query.trim().length < 2) return;
     setBusy(true);
     setSelected(null);
+    setSelectedRegistryGame(null);
     setStatus("Searching Steam and DeckLoad catalogue…");
     try {
       if (/^\\d+$/.test(query.trim())) {
@@ -149,6 +156,18 @@ function Content() {
     const installUri = `steam://install/${selected.app_id}`;
     setStatus("Opening Steam's installation prompt…");
     window.location.href = installUri;
+  };
+
+  const downloadThroughTorrent = () => {
+    const game = selectedRegistryGame;
+    if (!game?.torrent?.legal || !game.torrent.magnet_uri?.startsWith("magnet:?")) return;
+    const source = registry?.sources.find((item) => item.id === game.source);
+    if (!source?.enabled || !source.downloader?.enabled || source.downloader.type !== "torrent") {
+      setStatus("No enabled torrent downloader is configured for this source.");
+      return;
+    }
+    setStatus("Opening the registered legal torrent in your torrent client…");
+    window.location.href = game.torrent.magnet_uri;
   };
 
   return (
@@ -215,9 +234,32 @@ function Content() {
                 <span style={{ fontSize: "11px", color: "var(--decky-text-secondary)" }}>
                   Setup: {game.setup?.exists === true ? game.setup.filename ?? "Available" : game.setup?.exists === false ? "Not listed" : "Unknown"}
                 </span>
-              </div>
+              </ButtonItem>
             </PanelSectionRow>
           ))}
+        </PanelSection>
+      )}
+
+      {selectedRegistryGame && (
+        <PanelSection title="Catalogue game">
+          <PanelSectionRow>
+            <div style={{ display: "flex", flexDirection: "column", gap: "5px", width: "100%" }}>
+              <strong>{selectedRegistryGame.name}</strong>
+              <span style={{ fontSize: "12px", color: "var(--decky-text-secondary)" }}>
+                Source: {selectedRegistryGame.source ?? "Not specified"}
+              </span>
+              {selectedRegistryGame.torrent?.legal === true && selectedRegistryGame.torrent.magnet_uri?.startsWith("magnet:?") && (
+                <ButtonItem layout="below" onClick={downloadThroughTorrent}>
+                  Download via torrent
+                </ButtonItem>
+              )}
+              {selectedRegistryGame.torrent?.legal !== true && (
+                <span style={{ fontSize: "11px", color: "var(--decky-text-secondary)" }}>
+                  No verified legal torrent is listed for this game.
+                </span>
+              )}
+            </div>
+          </PanelSectionRow>
         </PanelSection>
       )}
 
