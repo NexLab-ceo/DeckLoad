@@ -1,0 +1,11 @@
+{
+  "name": "DeckLoad",
+  "author": "NexLab-ceo",
+  "flags": [],
+  "api_version": 1,
+  "publish": {
+    "tags": ["games", "library", "steam-deck", "utility"],
+    "description": "Discover games and manage legitimate installations from SteamOS Gaming Mode.",
+    "image": "https://opengraph.githubassets.com/1/NexLab-ceo/DeckLoad"
+  }
+}
